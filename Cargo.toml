@@ -1,5 +1,5 @@
 [workspace]
-members = ["bin/host", "bin/input-gen", "bin/input-gen-ethrex", "crates/*"]
+members = ["bin/host", "bin/input-gen", "bin/input-gen-ethrex", "bin/native-validate", "crates/*"]
 exclude = []
 resolver = "2"
 
@@ -85,7 +85,9 @@ tempfile = "3"
 rkyv = { version = "0.8.10", features = ["std", "unaligned"] }
 
 [patch."https://github.com/paradigmxyz/stateless.git"]
-stateless = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
-tries = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
-# stateless = { path = "../zisk-patch-stateless/crates/stateless" }
-# tries = { path = "../zisk-patch-stateless/crates/tries" }
+# Local path-patch: the per-pair-roots validator (P2) lives in the sibling
+# fork clone. Swap back to the git branch once the change is pushed there.
+# stateless = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
+# tries = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
+stateless = { path = "../zisk-patch-stateless/crates/stateless" }
+tries = { path = "../zisk-patch-stateless/crates/tries" }

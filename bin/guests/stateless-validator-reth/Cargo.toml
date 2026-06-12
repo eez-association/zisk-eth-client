@@ -14,6 +14,9 @@ panic = "abort"
 
 [dependencies]
 guest-reth = { path = "../../../crates/guest-reth" }
+# EEZ batch-content commitment — SHARED with native-validate so the guest
+# commits the exact value the attester signs over.
+eez-public-inputs = { path = "../../../crates/eez-public-inputs" }
 
 ziskos = { git = "https://github.com/0xPolygonHermez/zisk.git", tag = "v0.18.0" }
 # Local development
@@ -36,11 +39,14 @@ reth-trie-common = { git = "https://github.com/0xPolygonHermez/zisk-patch-reth.g
 # reth-trie-common = { path = "../../../zisk-patch-reth/crates/trie/common" }
 
 [patch."https://github.com/paradigmxyz/stateless.git"]
-# Needed for function visibility and deterministic Hashmap sort
-stateless = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
-tries = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
-# stateless = { path = "../zisk-patch-stateless/crates/stateless" }
-# tries = { path = "../zisk-patch-stateless/crates/tries" }
+# Needed for function visibility and deterministic Hashmap sort.
+# LOCAL clone (P2 stream): carries `stateless_validation_recovered_with_pair_roots`
+# + the validate_block_post_execution fix + per-tx statuses — the remote
+# branch does not yet. Flip back to the git pin once the fork is pushed.
+# stateless = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
+# tries = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "zisk/ed189a5" }
+stateless = { path = "../../../../zisk-patch-stateless/crates/stateless" }
+tries = { path = "../../../../zisk-patch-stateless/crates/tries" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(zisk_hints)'] }

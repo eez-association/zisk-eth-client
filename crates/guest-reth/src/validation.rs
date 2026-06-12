@@ -8,8 +8,9 @@ use reth_ethereum_primitives::Block;
 use reth_evm_ethereum::EthEvmConfig;
 use reth_primitives_traits::RecoveredBlock;
 use stateless_reth::{
-    recover_block_with_public_keys, stateless_validation_recovered_with_trie,
-    validation::StatelessValidationError, UncompressedPublicKey,
+    recover_block_with_public_keys, stateless_validation_recovered_with_pair_roots,
+    stateless_validation_recovered_with_trie, validation::StatelessValidationError,
+    UncompressedPublicKey,
 };
 use stateless_reth_tries::zeth::SparseState;
 
@@ -43,4 +44,24 @@ pub fn validate_block_stateless(
     )?;
 
     Ok(hash)
+}
+
+/// Like [`validate_block_stateless`], but also returns the PROVEN per-tx state
+/// roots (`tx_roots[i]` = re-executed root after tx `i`) for Position B's
+/// per-entry chained-delta gating, plus the per-tx receipt STATUSES (the
+/// prover refuses windows whose system tx reverted — #10). Roots are empty
+/// when the block carries non-empty requests/withdrawals (the mid-snapshot
+/// post-exec-no-op guard — the prover then degrades to endpoint-only gating).
+pub fn validate_block_pair_roots(
+    recovered_block: RecoveredBlock<Block>,
+    witness: ExecutionWitness,
+    chain_spec: Arc<ChainSpec>,
+) -> Result<(B256, Vec<B256>, Vec<bool>), StatelessValidationError> {
+    let evm_config = EthEvmConfig::new(chain_spec.clone());
+    stateless_validation_recovered_with_pair_roots::<SparseState, _, _>(
+        recovered_block,
+        witness,
+        chain_spec,
+        evm_config,
+    )
 }

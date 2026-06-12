@@ -1,0 +1,36 @@
+# EXPERIMENTAL SPIKE (Position-B parity) — NOT part of the shipping
+# validator. Drives the eez-dev block executor tx-by-tx, snapshots the
+# cumulative bundle state after each pair, re-roots via the SAME
+# SparseState trie the validator uses, and compares against the
+# whole-block header root + the post-execution delta. Decides whether
+# B's per-pair proven intermediate roots are byte-sound.
+[package]
+name = "p2-parity-spike"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+guest-reth.workspace = true
+
+reth-ethereum-primitives.workspace = true
+reth-primitives-traits.workspace = true
+reth-chainspec.workspace = true
+reth-evm-ethereum.workspace = true
+stateless-reth-tries.workspace = true
+
+reth-evm = { git = "https://github.com/paradigmxyz/reth", tag = "v1.11.0" }
+reth-trie-common = { git = "https://github.com/paradigmxyz/reth", tag = "v1.11.0" }
+reth-revm = { git = "https://github.com/paradigmxyz/reth", tag = "v1.11.0" }
+
+alloy-rpc-types-debug.workspace = true
+alloy-genesis.workspace = true
+alloy-consensus.workspace = true
+alloy-primitives.workspace = true
+alloy-eips.workspace = true
+alloy-rlp = "0.3"
+
+revm.workspace = true
+
+anyhow.workspace = true
+serde_json.workspace = true

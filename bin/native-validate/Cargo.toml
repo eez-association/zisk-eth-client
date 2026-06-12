@@ -1,0 +1,23 @@
+[package]
+name = "native-validate"
+version.workspace = true
+edition.workspace = true
+
+# Native runner for the ZisK stateless validator: reads (block RLP,
+# witness JSON, chain-config JSON) and runs the SAME guest-reth logic the
+# zkVM would (verify_signatures → validate_block_stateless), on the host
+# CPU. Used to de-risk feeding eez-dev (custom chain) blocks/witnesses.
+
+[dependencies]
+guest-reth.workspace = true
+reth-ethereum-primitives.workspace = true
+alloy-rpc-types-debug.workspace = true
+alloy-genesis.workspace = true
+alloy-consensus.workspace = true
+alloy-primitives.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+alloy-rlp = "0.3"
+# Vendored eez sol-types + shared_public_input (the batch-content
+# commitment recomputed from the block's loadExecutionTable).
+eez-public-inputs = { path = "../../crates/eez-public-inputs" }
