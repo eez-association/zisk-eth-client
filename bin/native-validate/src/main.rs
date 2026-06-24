@@ -13,7 +13,7 @@
 //! In window mode, all human logs go to STDERR and a single JSON line is
 //! printed to STDOUT — the VERIFIED public inputs the prover signs:
 //!   {"parent_state_root":"0x..","final_state_root":"0x..",
-//!    "blocks":[{"number":1,"hash":"0x.."},...]}
+//!    "blocks":[{"number":1,"hash":"0x..","state_root":"0x.."},...]}
 //! Exit 0 iff every block re-executes statelessly.
 
 use std::path::Path;
@@ -187,6 +187,14 @@ fn main() -> Result<()> {
                 .map(|v| serde_json::json!({
                     "number": v.number,
                     "hash": format!("{}", v.hash),
+                    // PROVEN post-state root of this block (re-executed). The
+                    // prover uses every per-block root as a legitimate interior
+                    // settlement boundary — e.g. the no-op leading-immediate
+                    // entry's `newState = state(sync_block-1)` is the
+                    // second-to-last window block's root, which is otherwise
+                    // unexposed (only the window's first parent + last root are
+                    // top-level). Additive: older provers ignore it.
+                    "state_root": format!("{}", v.state_root),
                     "batch_commitment": v.batch_commitment.map(|c| format!("{c}")),
                     // PROVEN per-tx roots for Position B's per-entry delta gating
                     // (empty when the post-exec-no-op guard tripped).
