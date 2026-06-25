@@ -1,0 +1,16 @@
+[package]
+name = "eez-public-inputs"
+version.workspace = true
+edition.workspace = true
+
+# Pure (alloy-core only) vendored copy of eez's batch sol-types +
+# public-inputs construction, so the ZisK guest/native-validate can
+# recompute the batch commitment byte-for-byte. alloy-primitives /
+# alloy-sol-types resolve to 1.6.0 in BOTH the eez and ZisK workspaces,
+# so this produces identical bytes to `eez-crosschain-evm::public_inputs`.
+# Vendored (not a path dep) to avoid pulling crosschain-evm's heavy
+# alloy-provider/network meta deps into the ZisK build.
+
+[dependencies]
+alloy-primitives = "1.6"
+alloy-sol-types = "1.6"

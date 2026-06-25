@@ -1,5 +1,5 @@
 [workspace]
-members = ["bin/host", "bin/hints-gen", "bin/input-gen", "crates/*", "tests"]
+members = ["bin/host", "bin/hints-gen", "bin/input-gen", "bin/native-validate", "crates/*", "tests"]
 exclude = ["tools/migrate-inputs"]
 resolver = "2"
 
@@ -91,3 +91,13 @@ http = "1.4.0"
 tempfile = "3"
 rkyv = { version = "0.8.10", features = ["std", "unaligned"] }
 hex-literal = "0.4.1"
+
+[patch."https://github.com/paradigmxyz/stateless.git"]
+# Local path-patch: the per-pair-roots stateless validator (P2 —
+# `stateless_validation_recovered_with_pair_roots`) lives in the sibling
+# fork clone, rebased onto upstream rev e5480e71 (reth v2.1.0 / revm 38,
+# applies EIP-2935). Swap back to a git branch once the change is pushed.
+# stateless = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "eez-revm38" }
+# tries = { git = "https://github.com/0xPolygonHermez/zisk-patch-stateless.git", branch = "eez-revm38" }
+stateless = { path = "../zisk-patch-stateless/crates/stateless" }
+tries = { path = "../zisk-patch-stateless/crates/tries" }

@@ -8,6 +8,10 @@ zkevm-fixtures*
 fixtures
 *-hints*
 *-inputs*
+# eez: keep the vendored public-inputs crate tracked (the broad *-inputs*
+# pattern above catches it otherwise).
+!crates/eez-public-inputs/
+!crates/eez-public-inputs/**
 metrics
 hint_log
 hints
