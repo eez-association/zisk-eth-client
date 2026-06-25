@@ -20,6 +20,11 @@ pub use run::*;
 pub use utils::*;
 pub use validation::*;
 
+/// Re-exported so the guest binary can resolve a chain name without taking a
+/// direct `guest-common` dependency (eez guest commits the EEZ outputs binding
+/// inline rather than via `run()`).
+pub use guest_common::chain::chain_name;
+
 #[serde_as]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RethInput {

@@ -1487,6 +1487,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "eez-public-inputs"
+version = "0.10.0"
+dependencies = [
+ "alloy-primitives",
+ "alloy-sol-types",
+]
+
+[[package]]
 name = "either"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3886,10 +3894,10 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 [[package]]
 name = "stateless"
 version = "0.1.0"
-source = "git+https://github.com/paradigmxyz/stateless?rev=e5480e71a8031641ff471cad9dc482a7a14b32d5#e5480e71a8031641ff471cad9dc482a7a14b32d5"
 dependencies = [
  "alloy-consensus",
  "alloy-eips 2.0.5",
+ "alloy-evm 0.33.3 (registry+https://github.com/rust-lang/crates.io-index)",
  "alloy-genesis",
  "alloy-primitives",
  "alloy-rlp",
@@ -3902,6 +3910,7 @@ dependencies = [
  "reth-primitives-traits",
  "reth-trie-common",
  "revm-bytecode",
+ "revm-database",
  "revm-database-interface",
  "revm-state",
  "serde",
@@ -4208,7 +4217,6 @@ dependencies = [
 [[package]]
 name = "tries"
 version = "0.1.0"
-source = "git+https://github.com/paradigmxyz/stateless?rev=e5480e71a8031641ff471cad9dc482a7a14b32d5#e5480e71a8031641ff471cad9dc482a7a14b32d5"
 dependencies = [
  "alloy-primitives",
  "alloy-rlp",
@@ -4634,6 +4642,7 @@ dependencies = [
  "alloy-consensus",
  "alloy-evm 0.33.3 (git+https://github.com/0xPolygonHermez/zisk-patch-alloy-evm.git?branch=zisk-hints%2Fv0.33.3)",
  "alloy-primitives",
+ "eez-public-inputs",
  "guest-reth",
  "revm",
  "ziskos",
@@ -4736,7 +4745,6 @@ dependencies = [
 [[package]]
 name = "zeth-mpt"
 version = "0.1.0"
-source = "git+https://github.com/paradigmxyz/stateless?rev=e5480e71a8031641ff471cad9dc482a7a14b32d5#e5480e71a8031641ff471cad9dc482a7a14b32d5"
 dependencies = [
  "alloy-primitives",
  "alloy-rlp",
