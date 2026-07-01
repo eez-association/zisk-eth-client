@@ -25,9 +25,7 @@ use alloy_rlp::Decodable;
 use alloy_rpc_types_debug::ExecutionWitness;
 use anyhow::{bail, Context, Result};
 use eez_public_inputs::{batch_commitment_from_calldata, guest_outputs_commitment};
-use guest_reth::{
-    get_chain_spec, recover_signers, validate_block_pair_roots, verify_signatures,
-};
+use guest_reth::{get_chain_spec, recover_signers, validate_block_pair_roots, verify_signatures};
 use reth_ethereum_primitives::Block;
 
 /// Verified outputs for one block.
@@ -54,6 +52,9 @@ struct Validated {
     /// whose SYSTEM tx reverted (#10): a reverted-but-sealed system tx
     /// passes every calldata-derived gate vacuously.
     tx_statuses: Vec<bool>,
+    /// Re-executed outbound `CrossChainCallExecuted` topic1 hashes, in
+    /// receipt/log order.
+    outbound_call_hashes: Vec<B256>,
 }
 
 /// Recompute the batch-content commitment from a block's
@@ -104,19 +105,25 @@ fn validate_one(
     let chain_spec = get_chain_spec(chain_config);
     let recovered = verify_signatures(block, chain_spec.clone(), public_keys)
         .map_err(|e| anyhow::anyhow!("verify_signatures failed: {e:?}"))?;
-    let (hash, pair_roots, tx_statuses) = validate_block_pair_roots(recovered, witness, chain_spec)
+    let facts = validate_block_pair_roots(recovered, witness, chain_spec)
         .map_err(|e| anyhow::anyhow!("validate_block_pair_roots failed: {e:?}"))?;
 
-    eprintln!("  ✓ block #{number} ({txs} txs) → {hash} ({} tx-roots)", pair_roots.len());
+    eprintln!(
+        "  ✓ block #{number} ({txs} txs) → {} ({} tx-roots, {} outbound hashes)",
+        facts.block_hash,
+        facts.tx_roots.len(),
+        facts.outbound_call_hashes.len(),
+    );
     Ok(Validated {
         number,
-        hash,
+        hash: facts.block_hash,
         parent_hash,
         state_root,
         parent_state_root,
         batch_commitment,
-        pair_roots,
-        tx_statuses,
+        pair_roots: facts.tx_roots,
+        tx_statuses: facts.tx_statuses,
+        outbound_call_hashes: facts.outbound_call_hashes,
     })
 }
 
@@ -137,7 +144,10 @@ fn main() -> Result<()> {
         for entry in std::fs::read_dir(dir).with_context(|| format!("read dir {dir}"))? {
             let p = entry?.path();
             let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            if let Some(n) = name.strip_prefix("block-").and_then(|s| s.strip_suffix(".rlp")) {
+            if let Some(n) = name
+                .strip_prefix("block-")
+                .and_then(|s| s.strip_suffix(".rlp"))
+            {
                 if let Ok(num) = n.parse::<u64>() {
                     let witness = p.with_file_name(format!("witness-{num}.json"));
                     entries.push((num, p.clone(), witness));
@@ -162,12 +172,19 @@ fn main() -> Result<()> {
         for pair in validated.windows(2) {
             let (prev, cur) = (&pair[0], &pair[1]);
             if cur.number != prev.number + 1 {
-                bail!("window not contiguous: block #{} follows #{} (number gap)", cur.number, prev.number);
+                bail!(
+                    "window not contiguous: block #{} follows #{} (number gap)",
+                    cur.number,
+                    prev.number
+                );
             }
             if cur.parent_hash != prev.hash {
                 bail!(
                     "window not contiguous: block #{}.parent_hash {} != block #{}.hash {}",
-                    cur.number, cur.parent_hash, prev.number, prev.hash
+                    cur.number,
+                    cur.parent_hash,
+                    prev.number,
+                    prev.hash
                 );
             }
         }
@@ -178,7 +195,10 @@ fn main() -> Result<()> {
 
         // The verified public inputs, to STDOUT (one JSON line).
         // Window-level batch commitment = the (single) Sync block's.
-        let window_batch = validated.iter().find_map(|v| v.batch_commitment).map(|c| format!("{c}"));
+        let window_batch = validated
+            .iter()
+            .find_map(|v| v.batch_commitment)
+            .map(|c| format!("{c}"));
         let summary = serde_json::json!({
             "parent_state_root": validated.first().and_then(|v| v.parent_state_root).map(|r| format!("{r}")),
             "final_state_root": format!("{}", validated.last().unwrap().state_root),
@@ -202,6 +222,9 @@ fn main() -> Result<()> {
                     // Per-tx receipt statuses — the prover refuses windows
                     // whose SYSTEM tx reverted (#10).
                     "tx_statuses": v.tx_statuses,
+                    // Outbound hashes observed from re-executed
+                    // CrossChainCallExecuted logs (topic1), filtered to EEZL2.
+                    "outbound_call_hashes": v.outbound_call_hashes.iter().map(|h| format!("{h}")).collect::<Vec<_>>(),
                     // The 32-byte binding the ZisK GUEST commits as its second
                     // public output (after the block hash): same helper, same
                     // inputs → native↔guest parity is a byte compare, and the
@@ -209,7 +232,12 @@ fn main() -> Result<()> {
                     // against this recomputation.
                     "outputs_commitment": format!(
                         "{}",
-                        guest_outputs_commitment(&v.pair_roots, &v.tx_statuses, v.batch_commitment)
+                        guest_outputs_commitment(
+                            &v.pair_roots,
+                            &v.tx_statuses,
+                            &v.outbound_call_hashes,
+                            v.batch_commitment,
+                        )
                     ),
                 }))
                 .collect::<Vec<_>>(),
@@ -218,8 +246,15 @@ fn main() -> Result<()> {
     } else {
         let block_path = args.get(1).context(usage)?;
         let witness_path = args.get(2).context(usage)?;
-        let v = validate_one(Path::new(block_path), Path::new(witness_path), &chain_config)?;
-        eprintln!("✓ STATELESS VALIDATION OK — block #{} hash = {}", v.number, v.hash);
+        let v = validate_one(
+            Path::new(block_path),
+            Path::new(witness_path),
+            &chain_config,
+        )?;
+        eprintln!(
+            "✓ STATELESS VALIDATION OK — block #{} hash = {}",
+            v.number, v.hash
+        );
     }
 
     Ok(())

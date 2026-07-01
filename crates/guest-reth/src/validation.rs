@@ -10,7 +10,7 @@ use reth_primitives_traits::RecoveredBlock;
 use stateless_reth::{
     recover_block_with_public_keys, stateless_validation_recovered_with_pair_roots,
     stateless_validation_recovered_with_trie, validation::StatelessValidationError,
-    UncompressedPublicKey,
+    PairRootValidationFacts, UncompressedPublicKey,
 };
 use stateless_reth_tries::zeth::SparseState;
 
@@ -56,7 +56,7 @@ pub fn validate_block_pair_roots(
     recovered_block: RecoveredBlock<Block>,
     witness: ExecutionWitness,
     chain_spec: Arc<ChainSpec>,
-) -> Result<(B256, Vec<B256>, Vec<bool>), StatelessValidationError> {
+) -> Result<PairRootValidationFacts, StatelessValidationError> {
     let evm_config = EthEvmConfig::new(chain_spec.clone());
     stateless_validation_recovered_with_pair_roots::<SparseState, _, _>(
         recovered_block,

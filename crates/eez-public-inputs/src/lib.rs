@@ -153,9 +153,7 @@ pub fn load_table_selector() -> [u8; 4] {
 /// native-validate share ONE implementation — the guest must commit the
 /// exact value the attester signs over. `None` when the block carries no
 /// load table (heartbeat / inbound blocks).
-pub fn batch_commitment_from_calldata<'a>(
-    inputs: impl Iterator<Item = &'a [u8]>,
-) -> Option<B256> {
+pub fn batch_commitment_from_calldata<'a>(inputs: impl Iterator<Item = &'a [u8]>) -> Option<B256> {
     let sel = load_table_selector();
     let mut entries = Vec::new();
     let mut lookups = Vec::new();
@@ -173,15 +171,22 @@ pub fn batch_commitment_from_calldata<'a>(
     let entry_hashes: Vec<B256> = entries.iter().map(entry_hash).collect();
     let lookup_hashes: Vec<B256> = lookups.iter().map(lookup_call_hash).collect();
     // Single-PS, calldata-only phase: no blobs, empty callData, zero cross-PS.
-    Some(shared_public_input(&entry_hashes, &lookup_hashes, &[], &Bytes::new(), B256::ZERO))
+    Some(shared_public_input(
+        &entry_hashes,
+        &lookup_hashes,
+        &[],
+        &Bytes::new(),
+        B256::ZERO,
+    ))
 }
 
 /// Domain tag for [`guest_outputs_commitment`].
-const GUEST_OUTPUTS_TAG: &[u8] = b"EEZ_GUEST_OUTPUTS_V1";
+const GUEST_OUTPUTS_TAG: &[u8] = b"EEZ_GUEST_OUTPUTS_V2";
 
 /// The single 32-byte commitment the ZisK GUEST commits as its second
 /// public output (after the block hash): binds the per-tx PROVEN roots,
-/// the per-tx receipt statuses, and the block's batch-content commitment.
+/// the per-tx receipt statuses, observed outbound call hashes, and the
+/// block's batch-content commitment.
 /// native-validate emits the SAME value per block (`outputs_commitment` in
 /// its JSON), so native↔guest parity is a byte compare — and a future
 /// proof-verification step checks the proof's public outputs against this
@@ -190,10 +195,17 @@ const GUEST_OUTPUTS_TAG: &[u8] = b"EEZ_GUEST_OUTPUTS_V1";
 pub fn guest_outputs_commitment(
     pair_roots: &[B256],
     tx_statuses: &[bool],
+    outbound_call_hashes: &[B256],
     batch_commitment: Option<B256>,
 ) -> B256 {
-    let mut buf =
-        Vec::with_capacity(GUEST_OUTPUTS_TAG.len() + 16 + pair_roots.len() * 32 + tx_statuses.len() + 33);
+    let mut buf = Vec::with_capacity(
+        GUEST_OUTPUTS_TAG.len()
+            + 24
+            + pair_roots.len() * 32
+            + tx_statuses.len()
+            + outbound_call_hashes.len() * 32
+            + 33,
+    );
     buf.extend_from_slice(GUEST_OUTPUTS_TAG);
     buf.extend_from_slice(&(pair_roots.len() as u64).to_be_bytes());
     for r in pair_roots {
@@ -202,6 +214,10 @@ pub fn guest_outputs_commitment(
     buf.extend_from_slice(&(tx_statuses.len() as u64).to_be_bytes());
     for s in tx_statuses {
         buf.push(u8::from(*s));
+    }
+    buf.extend_from_slice(&(outbound_call_hashes.len() as u64).to_be_bytes());
+    for h in outbound_call_hashes {
+        buf.extend_from_slice(h.as_slice());
     }
     match batch_commitment {
         Some(c) => {
@@ -233,18 +249,38 @@ mod outputs_commitment_tests {
     #[test]
     fn commitment_is_deterministic_and_injective_on_shape() {
         let r = |b: u8| B256::repeat_byte(b);
-        let base = guest_outputs_commitment(&[r(1), r(2)], &[true, true], None);
+        let base = guest_outputs_commitment(&[r(1), r(2)], &[true, true], &[r(4)], None);
         // Deterministic.
-        assert_eq!(base, guest_outputs_commitment(&[r(1), r(2)], &[true, true], None));
+        assert_eq!(
+            base,
+            guest_outputs_commitment(&[r(1), r(2)], &[true, true], &[r(4)], None)
+        );
         // Any field change moves the commitment.
-        assert_ne!(base, guest_outputs_commitment(&[r(1), r(3)], &[true, true], None));
-        assert_ne!(base, guest_outputs_commitment(&[r(1), r(2)], &[true, false], None));
-        assert_ne!(base, guest_outputs_commitment(&[r(1), r(2)], &[true, true], Some(r(9))));
+        assert_ne!(
+            base,
+            guest_outputs_commitment(&[r(1), r(3)], &[true, true], &[r(4)], None)
+        );
+        assert_ne!(
+            base,
+            guest_outputs_commitment(&[r(1), r(2)], &[true, false], &[r(4)], None)
+        );
+        assert_ne!(
+            base,
+            guest_outputs_commitment(&[r(1), r(2)], &[true, true], &[r(5)], None)
+        );
+        assert_ne!(
+            base,
+            guest_outputs_commitment(&[r(1), r(2)], &[true, true], &[r(4)], Some(r(9)))
+        );
         // Length prefixes keep (roots, statuses) boundaries unambiguous:
         // moving 32 bytes from the roots into the statuses cannot collide.
         assert_ne!(
-            guest_outputs_commitment(&[r(1)], &[true; 33], None),
-            guest_outputs_commitment(&[r(1), r(0x01)], &[true], None),
+            guest_outputs_commitment(&[r(1)], &[true; 33], &[], None),
+            guest_outputs_commitment(&[r(1), r(0x01)], &[true], &[], None),
+        );
+        assert_ne!(
+            guest_outputs_commitment(&[r(1)], &[true], &[r(2)], None),
+            guest_outputs_commitment(&[r(1), r(2)], &[true], &[], None),
         );
     }
 }

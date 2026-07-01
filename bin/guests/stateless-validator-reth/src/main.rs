@@ -58,7 +58,7 @@ fn main() {
     // the post-execution consensus checks (receipts root / bloom / gas /
     // requests-hash) the whole-block path performs.
     let execution_witness = witness.witness().clone();
-    let (block_hash, pair_roots, tx_statuses) =
+    let facts =
         validate_block_pair_roots(block, execution_witness, chain_spec)
             .expect("Block validation failed");
 
@@ -68,8 +68,13 @@ fn main() {
     // native-validate, so a proof of this guest attests WHAT WE SIGN.
     // native-validate emits the same value (`outputs_commitment` in its
     // JSON): native↔guest parity is a byte compare.
-    let outputs_commitment =
-        guest_outputs_commitment(&pair_roots, &tx_statuses, batch_commitment);
+    let outputs_commitment = guest_outputs_commitment(
+        &facts.tx_roots,
+        &facts.tx_statuses,
+        &facts.outbound_call_hashes,
+        batch_commitment,
+    );
+    let block_hash = facts.block_hash;
     ziskos::io::commit(&block_hash);
     ziskos::io::commit(&outputs_commitment);
 
@@ -81,7 +86,7 @@ fn main() {
         chain_id,
         block_number,
         block_hash,
-        pair_roots.len(),
+        facts.tx_roots.len(),
         outputs_commitment,
         tx_count,
         gas_used
